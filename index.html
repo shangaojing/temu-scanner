@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TEMU Big-Bag Scanner</title>
+  <script src="https://g.alicdn.com/dingding/dingtalk-jsapi/3.0.25/dingtalk.open.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f6f8;
+      color: #1f1f1f;
+      padding: 16px;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .header h1 { font-size: 20px; margin-bottom: 4px; }
+    .header .subtitle { font-size: 13px; color: #888; }
+
+    /* Cards */
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #333;
+    }
+
+    /* Inputs */
+    .input-group {
+      margin-bottom: 12px;
+    }
+    .input-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #555;
+    }
+    .input-group input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input-group input:focus { border-color: #1677ff; }
+    .input-group input:read-only {
+      background: #f5f5f5;
+      color: #666;
+    }
+    .input-required label::after {
+      content: ' *';
+      color: #ff4d4f;
+    }
+
+    /* Mode Buttons */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .mode-btn {
+      padding: 20px 12px;
+      border: 2px solid #e8e8e8;
+      border-radius: 12px;
+      background: #fff;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mode-btn:active { transform: scale(0.98); }
+    .mode-btn .icon {
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 8px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+    .mode-btn.single .icon { background: #e6f4ff; }
+    .mode-btn.batch .icon { background: #f6ffed; }
+    .mode-btn .label { font-size: 15px; font-weight: 600; color: #333; }
+    .mode-btn .desc { font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4; }
+
+    /* Wave Selector */
+    .wave-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .wave-btn {
+      padding: 14px 8px;
+      border: 2px solid #e8e8e8;
+      border-radius: 10px;
+      background: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .wave-btn.selected {
+      border-color: #1677ff;
+      background: #e6f4ff;
+      color: #1677ff;
+    }
+    .wave-btn:active { transform: scale(0.97); }
+
+    /* Scan Button */
+    .scan-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 22px;
+      background: #1677ff;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .scan-btn:active { background: #0958d9; }
+    .scan-btn:disabled { background: #ccc; cursor: not-allowed; }
+    .scan-hint {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #aaa;
+    }
+
+    /* Action Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+    }
+    .btn-primary { background: #1677ff; color: #fff; }
+    .btn-primary:active { background: #0958d9; }
+    .btn-primary:disabled { background: #ccc; }
+    .btn-secondary { background: #f0f0f0; color: #555; }
+    .btn-secondary:active { background: #e0e0e0; }
+    .btn-danger { background: #fff2f0; color: #ff4d4f; border: 1px solid #ffccc7; }
+    .btn-block { width: 100%; }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-group .btn { flex: 1; }
+
+    /* Status Bar */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .status-bar .count {
+      font-size: 28px;
+      font-weight: 700;
+      color: #1677ff;
+    }
+    .status-bar .count-label {
+      font-size: 12px;
+      color: #888;
+    }
+    .status-bar .meta {
+      text-align: right;
+      font-size: 12px;
+      color: #888;
+      line-height: 1.6;
+    }
+    .status-bar .meta strong {
+      color: #333;
+      font-size: 13px;
+    }
+
+    /* Recent List */
+    .recent-list {
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .recent-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f5f5f5;
+      animation: slideIn 0.2s ease;
+    }
+    .recent-item:last-child { border-bottom: none; }
+    .recent-item .bag-no {
+      font-family: 'SF Mono', monospace;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .recent-item .time {
+      font-size: 11px;
+      color: #aaa;
+      margin-top: 2px;
+    }
+    .recent-item .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .badge.ok { background: #f6ffed; color: #52c41a; }
+    .badge.fail { background: #fff2f0; color: #ff4d4f; }
+    .badge.pending { background: #f0f0f0; color: #999; }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .modal-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-sheet {
+      background: #fff;
+      border-radius: 16px 16px 0 0;
+      padding: 20px 16px;
+      width: 100%;
+      max-width: 480px;
+      transform: translateY(100%);
+      transition: transform 0.25s ease;
+    }
+    .modal-overlay.show .modal-sheet {
+      transform: translateY(0);
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .modal-bagno {
+      text-align: center;
+      font-family: 'SF Mono', monospace;
+      font-size: 18px;
+      font-weight: 600;
+      color: #1677ff;
+      background: #f0f7ff;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      word-break: break-all;
+    }
+    .modal-hint {
+      text-align: center;
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 16px;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .top-bar .back {
+      font-size: 14px;
+      color: #1677ff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .top-bar .tag {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #f0f0f0;
+      color: #666;
+    }
+    .top-bar .tag.wave {
+      background: #e6f4ff;
+      color: #1677ff;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 32px 20px;
+      color: #bbb;
+      font-size: 13px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 14px 28px;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #fff;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+    .toast.success { background: rgba(0,0,0,0.78); }
+    .toast.error { background: rgba(255,77,79,0.92); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-12px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========== PAGE: CONFIG ========== -->
+  <div id="page-config">
+    <div class="header">
+      <h1>TEMU Big-Bag Scanner</h1>
+      <div class="subtitle">Mions Outbound Loading Record</div>
+    </div>
+
+    <div class="card">
+      <div class="input-group input-required">
+        <label>Truck / Vehicle No.</label>
+        <input type="text" id="inputTruck" placeholder="e.g., TRUCK-001" maxlength="30">
+      </div>
+      <div class="input-group">
+        <label>Operator</label>
+        <input type="text" id="inputOperator" readonly placeholder="Loading...">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Select Scan Mode</div>
+      <div class="mode-grid">
+        <div class="mode-btn single" onclick="startSingleMode()">
+          <div class="icon">&#128203;</div>
+          <div class="label">Scan by Wave(逐包扫描选波次)</div>
+          <div class="desc">Scan each bag,<br>then pick wave</div>
+        </div>
+        <div class="mode-btn batch" onclick="showBatchWaveSelect()">
+          <div class="icon">&#128230;</div>
+          <div class="label">Scan by Bigbag(选择波次后扫包裹)</div>
+          <div class="desc">Pick wave first,<br>then scan all</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== PAGE: SINGLE SCAN ========== -->
+  <div id="page-single" class="hidden">
+    <div class="top-bar">
+      <div class="back" onclick="goHome()">&#9664; Back</div>
+      <div class="tag" id="singleTruckTag">TRUCK-?</div>
+    </div>
+
+    <div class="card" style="text-align:center; padding: 32px 20px;">
+      <button class="scan-btn" id="singleScanBtn" onclick="doScan()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M8 8h.01M16 8h.01M8 16h.01M16 16h.01"/>
+        </svg>
+        Scan Big-Bag
+      </button>
+      <div class="scan-hint">Press PDA scan button or tap above</div>
+    </div>
+  </div>
+
+  <!-- ========== PAGE: BATCH WAVE SELECT ========== -->
+  <div id="page-batch-wave" class="hidden">
+    <div class="top-bar">
+      <div class="back" onclick="goHome()">&#9664; Back</div>
+      <div class="tag" id="batchWaveTruckTag">TRUCK-?</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Select Wave (required for batch scan)</div>
+      <div class="wave-grid">
+        <div class="wave-btn" data-wave="LYO_W1" onclick="selectBatchWave(this)">LYO_W1</div>
+        <div class="wave-btn" data-wave="LYO_W2" onclick="selectBatchWave(this)">LYO_W2</div>
+        <div class="wave-btn" data-wave="LYO_W3" onclick="selectBatchWave(this)">LYO_W3</div>
+      </div>
+    </div>
+
+    <div class="card" style="text-align:center; padding: 24px;">
+      <button class="btn btn-primary btn-block" id="batchWaveConfirm" disabled onclick="confirmBatchWave()">
+        Confirm & Start Scanning
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== PAGE: BATCH SCAN ========== -->
+  <div id="page-batch-scan" class="hidden">
+    <div class="top-bar">
+      <div class="back" onclick="goHome()">&#9664; End Batch</div>
+      <div class="tag wave" id="batchWaveTag">LYO_W?</div>
+    </div>
+
+    <div class="card">
+      <div class="status-bar">
+        <div>
+          <div class="count" id="batchCount">0</div>
+          <div class="count-label">Scanned</div>
+        </div>
+        <div class="meta">
+          <div><strong id="batchScanTruck">TRUCK-?</strong></div>
+          <div id="batchScanOp">Operator</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recent Scans</div>
+      <div class="recent-list" id="batchRecentList">
+        <div class="empty-state">No scans yet. Start scanning!</div>
+      </div>
+    </div>
+
+    <div class="card" style="text-align:center; padding: 24px 20px;">
+      <button class="scan-btn" id="batchScanBtn" onclick="doScan()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M8 8h.01M16 8h.01M8 16h.01M16 16h.01"/>
+        </svg>
+        Scan Big-Bag
+      </button>
+      <div class="scan-hint">Press PDA scan button or tap above</div>
+    </div>
+  </div>
+
+  <!-- ========== MODAL: SINGLE WAVE PICKER ========== -->
+  <div class="modal-overlay" id="singleWaveModal">
+    <div class="modal-sheet">
+      <div class="modal-title">Select Wave</div>
+      <div class="modal-bagno" id="modalBagNo">BAG-12345678</div>
+      <div class="modal-hint">Select wave to auto-save</div>
+      <div class="wave-grid" style="margin-bottom: 16px;">
+        <div class="wave-btn" data-wave="LYO_W1" onclick="selectModalWave(this)">LYO_W1</div>
+        <div class="wave-btn" data-wave="LYO_W2" onclick="selectModalWave(this)">LYO_W2</div>
+        <div class="wave-btn" data-wave="LYO_W3" onclick="selectModalWave(this)">LYO_W3</div>
+      </div>
+      <div style="text-align:center;">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== MODAL: DUPLICATE DETECTED ========== -->
+  <div class="modal-overlay" id="dupModal">
+    <div class="modal-sheet">
+      <div class="modal-title">Duplicate Big-Bag Detected</div>
+      <div class="modal-bagno" id="dupBagNo">BAG-12345678</div>
+      <div class="modal-hint" id="dupHint">Already scanned with wave: LYO_W1</div>
+      <div class="btn-group">
+        <button class="btn btn-secondary" onclick="closeDupModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="doRescan()">ReScan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ==================== CONFIG ====================
+    const CONFIG = {
+      appKey: 'dingwd7zikekbgivgg0w',
+      appSecret: '9Mx0amxzVMjtcu1Wl7EiMWX4BvpLJYU83fUXny3iKS4prmv09M1YZMW5tt5Hoh3W',
+      baseId: '14lgGw3P8vxjwogPCpLdr5gBV5daZ90D',
+      tableId: 'MRv0i4t',
+      fields: {
+        bigbagNo: 'fPU9owQ',
+        scanTime: '1otQ98p',
+        operator: 'JiVjcrS',
+        wave: '2Ab1o0u',
+        truckNo: '1g20CJT'
+      }
+    };
+
+    // ==================== STATE ====================
+    let truckNo = '';
+    let operatorName = '';
+    let scanMode = null; // 'single' | 'batch'
+    let batchWave = '';
+    let modalWave = '';
+    let pendingBarcode = '';
+    let dupBarcode = '';
+    let dupRecordId = '';
+    let dupWave = '';
+    let isProcessing = false;
+    let accessToken = '';
+    let batchScans = [];
+
+    // ==================== INIT ====================
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initDingTalk();
+      initPDAKeyboard();
+      loadBatchFromStorage();
+    });
+
+    function loadBatchFromStorage() {
+      try {
+        const key = 'temu_scans_' + new Date().toISOString().slice(0, 10);
+        const data = localStorage.getItem(key);
+        batchScans = data ? JSON.parse(data) : [];
+      } catch (e) { batchScans = []; }
+    }
+
+    async function initDingTalk() {
+      try {
+        await dd.ready();
+        const auth = await dd.runtime.permission.requestAuthCode({ corpId: 'dingd8e1123006514592' });
+        // In production: exchange auth.code for user info via your backend
+        operatorName = 'Operator';
+        document.getElementById('inputOperator').value = operatorName;
+      } catch (err) {
+        console.warn('DingTalk init failed:', err);
+        operatorName = 'Unknown';
+        document.getElementById('inputOperator').value = operatorName;
+      }
+    }
+
+    function initPDAKeyboard() {
+      let buffer = '';
+      let timer = null;
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          if (buffer.length > 2) {
+            e.preventDefault();
+            const code = buffer.trim();
+            buffer = '';
+            if (!isProcessing && isScanPageActive()) handleScan(code);
+          }
+          buffer = '';
+        } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          buffer += e.key;
+          clearTimeout(timer);
+          timer = setTimeout(() => { buffer = ''; }, 150);
+        }
+      });
+    }
+
+    function isScanPageActive() {
+      return !document.getElementById('page-single').classList.contains('hidden') ||
+             !document.getElementById('page-batch-scan').classList.contains('hidden');
+    }
+
+    // ==================== NAVIGATION ====================
+    function showPage(id) {
+      ['page-config','page-single','page-batch-wave','page-batch-scan'].forEach(p => {
+        document.getElementById(p).classList.add('hidden');
+      });
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function goHome() {
+      scanMode = null;
+      batchWave = '';
+      batchScans = [];
+      document.getElementById('inputTruck').value = '';
+      showPage('page-config');
+    }
+
+    // ==================== CONFIG PAGE ====================
+    function validateConfig() {
+      truckNo = document.getElementById('inputTruck').value.trim();
+      if (!truckNo) {
+        showToast('Please enter Truck No.', 'error');
+        document.getElementById('inputTruck').focus();
+        return false;
+      }
+      return true;
+    }
+
+    function startSingleMode() {
+      if (!validateConfig()) return;
+      scanMode = 'single';
+      document.getElementById('singleTruckTag').textContent = truckNo;
+      showPage('page-single');
+    }
+
+    function showBatchWaveSelect() {
+      if (!validateConfig()) return;
+      document.getElementById('batchWaveTruckTag').textContent = truckNo;
+      document.querySelectorAll('#page-batch-wave .wave-btn').forEach(b => b.classList.remove('selected'));
+      document.getElementById('batchWaveConfirm').disabled = true;
+      batchWave = '';
+      showPage('page-batch-wave');
+    }
+
+    // ==================== BATCH WAVE SELECT ====================
+    function selectBatchWave(btn) {
+      batchWave = btn.dataset.wave;
+      document.querySelectorAll('#page-batch-wave .wave-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      document.getElementById('batchWaveConfirm').disabled = false;
+    }
+
+    function confirmBatchWave() {
+      if (!batchWave) return;
+      scanMode = 'batch';
+      document.getElementById('batchWaveTag').textContent = batchWave;
+      document.getElementById('batchScanTruck').textContent = truckNo;
+      document.getElementById('batchScanOp').textContent = operatorName;
+      document.getElementById('batchCount').textContent = '0';
+      batchScans = [];
+      updateBatchRecent();
+      showPage('page-batch-scan');
+    }
+
+    // ==================== SCAN ====================
+    async function doScan() {
+      if (isProcessing) return;
+      try {
+        await dd.ready();
+        await dd.biz.util.scan({
+          type: 'all',
+          onSuccess: (data) => { if (data.text) handleScan(data.text); },
+          onFail: (err) => { showToast('Scan failed', 'error'); }
+        });
+      } catch (err) {
+        showToast('Scan error: ' + err.message, 'error');
+      }
+    }
+
+    function checkDuplicate(barcode) {
+      const found = batchScans.find(r => r.bigbagNo === barcode);
+      if (found) return found;
+      try {
+        const key = 'temu_scans_' + new Date().toISOString().slice(0, 10);
+        const data = localStorage.getItem(key);
+        if (data) {
+          const all = JSON.parse(data);
+          return all.find(r => r.bigbagNo === barcode);
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function handleScan(barcode) {
+      if (!barcode || barcode.length < 3) {
+        showToast('Invalid barcode', 'error');
+        return;
+      }
+      if (isProcessing) return;
+      isProcessing = true;
+
+      const dup = checkDuplicate(barcode);
+      if (dup) {
+        dupBarcode = barcode;
+        dupRecordId = dup.recordId || '';
+        dupWave = dup.wave || '';
+        document.getElementById('dupBagNo').textContent = barcode;
+        document.getElementById('dupHint').textContent = 'Already scanned with wave: ' + (dupWave || 'N/A');
+        document.getElementById('dupModal').classList.add('show');
+        isProcessing = false;
+        return;
+      }
+
+      if (scanMode === 'single') {
+        await handleSingleScan(barcode);
+      } else if (scanMode === 'batch') {
+        await handleBatchScan(barcode);
+      }
+
+      isProcessing = false;
+    }
+
+    async function handleSingleScan(barcode) {
+      pendingBarcode = barcode;
+      modalWave = '';
+      document.getElementById('modalBagNo').textContent = barcode;
+      document.querySelectorAll('#singleWaveModal .wave-btn').forEach(b => b.classList.remove('selected'));
+      document.getElementById('singleWaveModal').classList.add('show');
+    }
+
+    async function handleBatchScan(barcode) {
+      const record = {
+        bigbagNo: barcode,
+        scanTime: new Date().toISOString(),
+        operator: operatorName,
+        wave: batchWave,
+        truckNo: truckNo,
+        status: 'pending',
+        recordId: ''
+      };
+      batchScans.unshift(record);
+      if (batchScans.length > 50) batchScans.pop();
+      updateBatchRecent();
+
+      const result = await pushToAITable(record);
+      record.status = result.ok ? 'ok' : 'fail';
+      if (result.ok) record.recordId = result.recordId;
+      updateBatchRecent();
+      saveBatchToStorage();
+
+      document.getElementById('batchCount').textContent = batchScans.filter(r => r.status === 'ok').length;
+      showToast(result.ok ? 'Saved: ' + barcode : 'Save failed', result.ok ? 'success' : 'error');
+    }
+
+    // ==================== MODAL ====================
+    async function selectModalWave(btn) {
+      if (!pendingBarcode || isProcessing) return;
+      isProcessing = true;
+
+      modalWave = btn.dataset.wave;
+      document.querySelectorAll('#singleWaveModal .wave-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+
+      const isUpdate = !!dupRecordId;
+      const record = {
+        bigbagNo: pendingBarcode,
+        scanTime: new Date().toISOString(),
+        operator: operatorName,
+        wave: modalWave,
+        truckNo: truckNo,
+        status: 'pending',
+        recordId: dupRecordId || ''
+      };
+      closeModal();
+
+      let success;
+      if (isUpdate) {
+        success = await updateToAITable(record);
+        const idx = batchScans.findIndex(r => r.bigbagNo === pendingBarcode);
+        if (idx >= 0) {
+          batchScans[idx] = { ...record, status: success ? 'ok' : 'fail' };
+        }
+        showToast(success ? 'Updated: ' + pendingBarcode : 'Update failed', success ? 'success' : 'error');
+      } else {
+        const result = await pushToAITable(record);
+        success = result.ok;
+        record.status = success ? 'ok' : 'fail';
+        if (success) record.recordId = result.recordId;
+        batchScans.unshift(record);
+        if (batchScans.length > 50) batchScans.pop();
+        showToast(success ? 'Saved: ' + pendingBarcode : 'Save failed', success ? 'success' : 'error');
+      }
+      saveBatchToStorage();
+      pendingBarcode = '';
+      dupRecordId = '';
+      dupBarcode = '';
+      dupWave = '';
+      isProcessing = false;
+    }
+
+    function closeModal() {
+      document.getElementById('singleWaveModal').classList.remove('show');
+      pendingBarcode = '';
+      modalWave = '';
+    }
+
+    async function confirmModalWave() {
+      if (!pendingBarcode) return;
+      const record = {
+        bigbagNo: pendingBarcode,
+        scanTime: new Date().toISOString(),
+        operator: operatorName,
+        wave: modalWave,
+        truckNo: truckNo,
+        status: 'pending',
+        recordId: ''
+      };
+      closeModal();
+
+      const result = await pushToAITable(record);
+      record.status = result.ok ? 'ok' : 'fail';
+      if (result.ok) record.recordId = result.recordId;
+      batchScans.unshift(record);
+      if (batchScans.length > 50) batchScans.pop();
+      saveBatchToStorage();
+
+      showToast(result.ok ? 'Saved: ' + pendingBarcode : 'Save failed', result.ok ? 'success' : 'error');
+      pendingBarcode = '';
+    }
+
+    // ==================== DUPLICATE MODAL ====================
+    function closeDupModal() {
+      document.getElementById('dupModal').classList.remove('show');
+      dupBarcode = '';
+      dupRecordId = '';
+      dupWave = '';
+      isProcessing = false;
+    }
+
+    async function doRescan() {
+      if (!dupBarcode) return;
+      document.getElementById('dupModal').classList.remove('show');
+
+      // scanMode 'single' = Scan by Bigbag (逐包选波次)
+      // scanMode 'batch'  = Scan by Wave (先选波次连续扫)
+      if (scanMode === 'single') {
+        // Scan by Bigbag: rescan = reopen wave picker
+        pendingBarcode = dupBarcode;
+        modalWave = '';
+        document.getElementById('modalBagNo').textContent = dupBarcode;
+        document.querySelectorAll('#singleWaveModal .wave-btn').forEach(b => b.classList.remove('selected'));
+        document.getElementById('singleWaveModal').classList.add('show');
+      } else if (scanMode === 'batch') {
+        // Scan by Wave: rescan = update timestamp, keep same wave
+        const record = {
+          bigbagNo: dupBarcode,
+          scanTime: new Date().toISOString(),
+          operator: operatorName,
+          wave: batchWave,
+          truckNo: truckNo,
+          status: 'pending',
+          recordId: dupRecordId
+        };
+        const idx = batchScans.findIndex(r => r.bigbagNo === dupBarcode);
+        if (idx >= 0) {
+          batchScans[idx] = record;
+          updateBatchRecent();
+        }
+        const success = dupRecordId
+          ? await updateToAITable(record)
+          : (await pushToAITable(record)).ok;
+        if (idx >= 0) batchScans[idx].status = success ? 'ok' : 'fail';
+        updateBatchRecent();
+        saveBatchToStorage();
+        document.getElementById('batchCount').textContent = batchScans.filter(r => r.status === 'ok').length;
+        showToast(success ? 'Updated: ' + dupBarcode : 'Update failed', success ? 'success' : 'error');
+      }
+
+      dupBarcode = '';
+      dupRecordId = '';
+      dupWave = '';
+      isProcessing = false;
+    }
+
+    function saveBatchToStorage() {
+      try {
+        const key = 'temu_scans_' + new Date().toISOString().slice(0, 10);
+        localStorage.setItem(key, JSON.stringify(batchScans));
+      } catch (e) {}
+    }
+
+    // ==================== AI TABLE API ====================
+    async function getAccessToken() {
+      if (accessToken) return accessToken;
+      const resp = await fetch('/api/dingtoken', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appKey: CONFIG.appKey, appSecret: CONFIG.appSecret })
+      });
+      const data = await resp.json();
+      accessToken = data.accessToken;
+      return accessToken;
+    }
+
+    async function pushToAITable(record) {
+      try {
+        const token = await getAccessToken();
+        const cells = {};
+        cells[CONFIG.fields.bigbagNo] = record.bigbagNo;
+        cells[CONFIG.fields.scanTime] = record.scanTime.split('T')[0];
+        cells[CONFIG.fields.operator] = record.operator;
+        cells[CONFIG.fields.truckNo] = record.truckNo;
+        if (record.wave) cells[CONFIG.fields.wave] = record.wave;
+
+        const resp = await fetch('https://api.dingtalk.com/v1.0/aitable/records', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-acs-dingtalk-access-token': token
+          },
+          body: JSON.stringify({
+            baseId: CONFIG.baseId,
+            tableId: CONFIG.tableId,
+            records: [{ cells }]
+          })
+        });
+        const data = await resp.json();
+        if (data.success !== false && data.data && data.data.records && data.data.records[0]) {
+          return { ok: true, recordId: data.data.records[0].recordId };
+        }
+        return { ok: false };
+      } catch (err) {
+        console.error('Push failed:', err);
+        return { ok: false };
+      }
+    }
+
+    async function updateToAITable(record) {
+      try {
+        const token = await getAccessToken();
+        const cells = {};
+        cells[CONFIG.fields.bigbagNo] = record.bigbagNo;
+        cells[CONFIG.fields.scanTime] = record.scanTime.split('T')[0];
+        cells[CONFIG.fields.operator] = record.operator;
+        cells[CONFIG.fields.truckNo] = record.truckNo;
+        if (record.wave) cells[CONFIG.fields.wave] = record.wave;
+
+        const resp = await fetch('https://api.dingtalk.com/v1.0/aitable/records/' + record.recordId, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-acs-dingtalk-access-token': token
+          },
+          body: JSON.stringify({
+            baseId: CONFIG.baseId,
+            tableId: CONFIG.tableId,
+            record: { cells }
+          })
+        });
+        const data = await resp.json();
+        return data.success !== false;
+      } catch (err) {
+        console.error('Update failed:', err);
+        return false;
+      }
+    }
+
+    // ==================== UI UPDATES ====================
+    function updateBatchRecent() {
+      const container = document.getElementById('batchRecentList');
+      const recent = batchScans.slice(0, 5);
+      if (recent.length === 0) {
+        container.innerHTML = '<div class="empty-state">No scans yet. Start scanning!</div>';
+        return;
+      }
+      container.innerHTML = recent.map(r => `
+        <div class="recent-item">
+          <div>
+            <div class="bag-no">${escapeHtml(r.bigbagNo)}</div>
+            <div class="time">${formatTime(r.scanTime)}</div>
+          </div>
+          <span class="badge ${r.status}">${r.status === 'ok' ? 'Saved' : r.status === 'fail' ? 'Failed' : '...'}</span>
+        </div>
+      `).join('');
+    }
+
+    function showToast(msg, type) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast show ' + type;
+      setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function formatTime(iso) {
+      const d = new Date(iso);
+      return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+  </script>
+</body>
+</html>
